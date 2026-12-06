@@ -7,8 +7,11 @@
         <a mat-flat-button color="primary" routerLink="/items" routerLinkActive="active-link" class="file-link">My files</a>
     </div>
     <div class ="logout-button">
-        <button mat-flat-button color="primary" (click)="logout()" >Logout</button>
+        <button mat-flat-button color="primary" (click)="logout()" [disabled]="signingOut()" >Logout</button>
     </div>
+    @if (logoutError()) {
+      <span role="alert">Could not log out. Try again.</span>
+    }
     }
     @else {
     <div class ="nav-buttons">

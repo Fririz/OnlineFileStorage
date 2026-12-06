@@ -40,21 +40,21 @@
     </mat-list-item>
   </mat-nav-list>
 
-  @if (activeUpload) {
+  @if (activeUpload(); as upload) {
     <div role="status">
-      @if (completingUpload) {
+      @if (completingUpload()) {
         <p>Finalizing upload…</p>
       } @else {
-        <label for="file-progress">Uploading {{ uploadProgress }}%</label>
-        <progress id="file-progress" [value]="uploadProgress" max="100"></progress>
-        <button mat-button (click)="activeUpload.abort()" [disabled]="activeUpload.signal.aborted">
+        <label for="file-progress">Uploading {{ uploadProgress() }}%</label>
+        <progress id="file-progress" [value]="uploadProgress()" max="100"></progress>
+        <button mat-button (click)="upload.abort()" [disabled]="upload.signal.aborted">
           Cancel upload
         </button>
       }
     </div>
   }
-  @if (uploadMessage) {
-    <p role="status">{{ uploadMessage }}</p>
+  @if (uploadMessage()) {
+    <p role="status">{{ uploadMessage() }}</p>
   }
 
 </div>

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule, AsyncPipe } from '@angular/common'; 
 import { FormControl, ReactiveFormsModule } from '@angular/forms'; 
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
@@ -43,10 +43,10 @@ export class Sidebar {
   private dialog = inject(MatDialog);
   private itemService = inject(ItemService);
 
-  activeUpload: AbortController | null = null;
-  uploadProgress = 0;
-  completingUpload = false;
-  uploadMessage = '';
+  readonly activeUpload = signal<AbortController | null>(null);
+  readonly uploadProgress = signal(0);
+  readonly completingUpload = signal(false);
+  readonly uploadMessage = signal('');
 
   searchControl = new FormControl<string | Item>('');
 
@@ -89,7 +89,7 @@ export class Sidebar {
   }
 
   onCreate() {
-    if (this.activeUpload) return;
+    if (this.activeUpload()) return;
     const dialogRef = this.dialog.open(CreateDialogComponent, {
       width: '450px',
       disableClose: true,
@@ -113,33 +113,33 @@ export class Sidebar {
         }
       } catch (error) {
         console.error('Error during creation:', error);
-        this.uploadMessage = 'Could not create the item.';
+        this.uploadMessage.set('Could not create the item.');
       }
     });
   }
 
   private async upload(file: File) {
     const controller = new AbortController();
-    this.activeUpload = controller;
-    this.uploadProgress = 0;
-    this.completingUpload = false;
-    this.uploadMessage = '';
+    this.activeUpload.set(controller);
+    this.uploadProgress.set(0);
+    this.completingUpload.set(false);
+    this.uploadMessage.set('');
 
     try {
       const completed = await this.itemService.uploadFileFlow(
         file, controller.signal,
-        (progress) => this.uploadProgress = progress,
-        () => this.completingUpload = true,
+        (progress) => this.uploadProgress.set(progress),
+        () => this.completingUpload.set(true),
       );
-      this.uploadMessage = completed ? 'Upload complete.' : 'Upload cancelled.';
+      this.uploadMessage.set(completed ? 'Upload complete.' : 'Upload cancelled.');
     } catch {
-      this.uploadMessage = controller.signal.aborted
+      this.uploadMessage.set(controller.signal.aborted
         ? 'Could not confirm cancellation.'
-        : this.uploadProgress === 100
+        : this.uploadProgress() === 100
           ? 'File data received. Refresh to check when it becomes available.'
-          : 'Could not confirm the upload. Refresh to check its status.';
+          : 'Could not confirm the upload. Refresh to check its status.');
     } finally {
-      this.activeUpload = null;
+      this.activeUpload.set(null);
     }
   }
 

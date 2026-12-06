@@ -1,56 +1,39 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, catchError, of } from 'rxjs'; 
+import { catchError, map, of, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { User } from '../../models/User.model';
-import { Router } from '@angular/router';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
-  private http = inject(HttpClient);
-  private router = inject(Router);
-  private apiUrl = environment.apiUrl;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = environment.apiUrl;
+  private readonly loggedIn = signal(false);
+  readonly isLoggedIn = this.loggedIn.asReadonly();
 
-  isLoggedIn = signal<boolean>(!!localStorage.getItem('token'));
-
-  constructor() {
-    const token = localStorage.getItem('token');
-    
-    if (token) {
-      this.getCurrentUser().subscribe({
-        next: () => {
-          console.log('Token is valid');
-        },
-        error: (err) => {
-          console.error('Token expired or invalid', err);
-          this.logout(); 
-        }
-      });
-    }
-  }
-
-  login(dto: User): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/sessions`, dto).pipe(
-      tap((response) => {
-        localStorage.setItem('token', response.token); 
-        this.isLoggedIn.set(true);
-      })
+  login(dto: User) {
+    return this.http.post(`${this.apiUrl}/sessions`, dto).pipe(
+      tap(() => this.loggedIn.set(true)),
     );
   }
 
-  register(dto: User): Observable<any> {
+  register(dto: User) {
     return this.http.post(`${this.apiUrl}/users`, dto);
   }
 
   logout() {
-    localStorage.removeItem('token');
-    this.isLoggedIn.set(false);
-    this.router.navigate(['/login']);
+    return this.http.delete<void>(`${this.apiUrl}/sessions`).pipe(
+      tap(() => this.loggedIn.set(false)),
+    );
   }
 
-  getCurrentUser(): Observable<any> {
-    return this.http.get(`${this.apiUrl}/users/me`);
+  checkSession() {
+    return this.http.get(`${this.apiUrl}/users/me`).pipe(
+      map(() => true),
+      catchError(() => of(false)),
+      tap((authenticated) => this.loggedIn.set(authenticated)),
+    );
   }
 }

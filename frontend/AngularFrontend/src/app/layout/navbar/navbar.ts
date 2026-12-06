@@ -1,7 +1,6 @@
-import { Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import{ AuthService } from '../../core/services/auth/auth-service';
-import { inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,8 +12,24 @@ import { MatButtonModule } from '@angular/material/button';
   styleUrl: './navbar.scss',
 })
 export class Navbar {
-public authService = inject(AuthService);
-  logout(){
-    this.authService.logout();
+  readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  readonly logoutError = signal(false);
+  readonly signingOut = signal(false);
+
+  logout() {
+    if (this.signingOut()) return;
+    this.signingOut.set(true);
+    this.logoutError.set(false);
+    this.authService.logout().subscribe({
+      next: () => {
+        this.signingOut.set(false);
+        this.router.navigate(['/login']);
+      },
+      error: () => {
+        this.signingOut.set(false);
+        this.logoutError.set(true);
+      },
+    });
   }
 }

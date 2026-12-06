@@ -38,7 +38,11 @@ trap finish EXIT
 
 {
     date -Is
-    git rev-parse HEAD
+    if [[ -f SOURCE_COMMIT && $(< SOURCE_COMMIT) != '$Format:%H$' ]]; then
+        cat SOURCE_COMMIT
+    else
+        git rev-parse HEAD
+    fi
     docker compose version
     docker info --format '{{.ServerVersion}}'
     source_compose up -d --build --wait --wait-timeout 180
