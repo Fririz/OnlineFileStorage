@@ -106,7 +106,7 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/live" ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -136,7 +136,7 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: rabbitmq-diagnostics -q ping
+      test: [ "CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/5672" ]
       interval: 10s
       timeout: 10s
       retries: 5
