@@ -11,9 +11,12 @@ public class FilesController : ControllerBase
 {
     private readonly IFileManager _fileManager;
 
-    public FilesController(IFileManager fileManager)
+    private readonly ITokenManager _tokens;
+
+    public FilesController(IFileManager fileManager, ITokenManager tokens)
     {
         _fileManager = fileManager;
+        _tokens = tokens;
     }
 
     /// <summary>
@@ -34,7 +37,10 @@ public class FilesController : ControllerBase
         [FromRoute] string filename,
         CancellationToken cancellationToken = default)
     {
-        var result = await _fileManager.DownloadFileCaseAsync(id, token, cancellationToken);
+        if (!Guid.TryParse(Request.Headers["Id"], out var ownerId))
+            return Unauthorized();
+
+        var result = await _fileManager.DownloadFileCaseAsync(id, ownerId, token, cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -67,6 +73,10 @@ public class FilesController : ControllerBase
         [FromRoute] Guid id, 
         CancellationToken cancellationToken = default)
     {
+        if (!Guid.TryParse(Request.Headers["Id"], out var ownerId) ||
+            !_tokens.ValidateToken(id, ownerId, "upload", Request.Query["token"]))
+            return Unauthorized();
+
         long length = Request.ContentLength ?? 0;
         if (length <= 0)
         {

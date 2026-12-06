@@ -20,6 +20,8 @@ public class Item : EntityBase
     [MaxLength(255)] 
     public string Name { get; private set; }
 
+    public bool IsMultipart { get; private set; }
+
     public long? FileSize { get; private set; } 
     
     public UploadStatus? Status { get; private set; } 
@@ -48,13 +50,14 @@ public class Item : EntityBase
         };
     }
     
-    public static Item CreateFile(Guid ownerId, string name, Guid? parentId)
+    public static Item CreateFile(Guid ownerId, string name, Guid? parentId, bool isMultipart = false)
     {
         return new Item
         {
             OwnerId = ownerId,
             ParentId = parentId,
             Type = TypeOfItem.File,
+            IsMultipart = isMultipart,
             Name = name,
             Status = UploadStatus.Pending, 
             IsDeleted = false,

@@ -1,30 +1,33 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using Serilog.Sinks.Elasticsearch;
+
 namespace Logging;
 
-    public static class SeriLogger
+public static class SeriLogger
+{
+    public static Action<HostBuilderContext, LoggerConfiguration> Configure => (context, configuration) =>
     {
-        public static Action<HostBuilderContext, LoggerConfiguration> Configure =>
-            (context, configuration) => 
+        configuration
+            .Enrich.FromLogContext()
+            .Enrich.WithMachineName()
+            .Enrich.WithProperty("Environment", context.HostingEnvironment.EnvironmentName)
+            .Enrich.WithProperty("Application", context.HostingEnvironment.ApplicationName)
+            .WriteTo.Debug()
+            .WriteTo.Console()
+            .ReadFrom.Configuration(context.Configuration);
+
+        if (Uri.TryCreate(context.Configuration.GetValue<string>("ElasticConfiguration:Uri"),
+            UriKind.Absolute, out var elasticUri))
+        {
+            configuration.WriteTo.Elasticsearch(new ElasticsearchSinkOptions(elasticUri)
             {
-                var elasticUri = context.Configuration.GetValue<string>("ElasticConfiguration:Uri")!;
-                configuration
-                    .Enrich.FromLogContext()
-                    .Enrich.WithMachineName()
-                    .WriteTo.Debug()
-                    .WriteTo.Console()
-                    .WriteTo.Elasticsearch(
-                        new ElasticsearchSinkOptions(new Uri(elasticUri))
-                        {
-                            IndexFormat = $"applogs-{context.HostingEnvironment.ApplicationName?.ToLower().Replace(".", "-")}-{context.HostingEnvironment.EnvironmentName?.ToLower().Replace(".", "-")}-{DateTime.UtcNow:yyyy-MM}",
-                            AutoRegisterTemplate = true,
-                            NumberOfShards = 2,
-                            NumberOfReplicas = 1
-                        })
-                    .Enrich.WithProperty("Environment", context.HostingEnvironment.EnvironmentName)
-                    .Enrich.WithProperty("Application", context.HostingEnvironment.ApplicationName)
-                    .ReadFrom.Configuration(context.Configuration);
-            };
-    }
+                IndexFormat = $"applogs-{context.HostingEnvironment.ApplicationName.ToLowerInvariant()}-{DateTime.UtcNow:yyyy-MM}",
+                AutoRegisterTemplate = true,
+                NumberOfShards = 1,
+                NumberOfReplicas = 0
+            });
+        }
+    };
+}

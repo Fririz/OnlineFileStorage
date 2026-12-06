@@ -43,6 +43,11 @@ export class Sidebar {
   private dialog = inject(MatDialog);
   private itemService = inject(ItemService);
 
+  activeUpload: AbortController | null = null;
+  uploadProgress = 0;
+  completingUpload = false;
+  uploadMessage = '';
+
   searchControl = new FormControl<string | Item>('');
 
   filteredOptions$: Observable<Item[]>;
@@ -72,7 +77,7 @@ export class Sidebar {
       this.itemService.setCurrentFolder(item.id);
     } else {
         this.itemService.getParentFolder(item.id).subscribe(parent => {
-        this.itemService.setCurrentFolder(parent.id);
+        this.itemService.setCurrentFolder(parent?.id ?? null);
       });
     }
 
@@ -84,6 +89,7 @@ export class Sidebar {
   }
 
   onCreate() {
+    if (this.activeUpload) return;
     const dialogRef = this.dialog.open(CreateDialogComponent, {
       width: '450px',
       disableClose: true,
@@ -103,12 +109,38 @@ export class Sidebar {
           await this.itemService.createFolder(folder);
         } 
         else if (result.type === 'file' && result.file) {
-          await this.itemService.uploadFileFlow(result.file);
+          await this.upload(result.file);
         }
       } catch (error) {
         console.error('Error during creation:', error);
+        this.uploadMessage = 'Could not create the item.';
       }
     });
+  }
+
+  private async upload(file: File) {
+    const controller = new AbortController();
+    this.activeUpload = controller;
+    this.uploadProgress = 0;
+    this.completingUpload = false;
+    this.uploadMessage = '';
+
+    try {
+      const completed = await this.itemService.uploadFileFlow(
+        file, controller.signal,
+        (progress) => this.uploadProgress = progress,
+        () => this.completingUpload = true,
+      );
+      this.uploadMessage = completed ? 'Upload complete.' : 'Upload cancelled.';
+    } catch {
+      this.uploadMessage = controller.signal.aborted
+        ? 'Could not confirm cancellation.'
+        : this.uploadProgress === 100
+          ? 'File data received. Refresh to check when it becomes available.'
+          : 'Could not confirm the upload. Refresh to check its status.';
+    } finally {
+      this.activeUpload = null;
+    }
   }
 
   refresh() {

@@ -43,6 +43,13 @@ public class FolderService : IFolderService
         {
             return Result.Fail(new InvalidTypeOfItemError("Invalid type of item"));
         }
+        if (itemCreate.ParentId is Guid parentId)
+        {
+            var parent = await _itemRepository.GetByIdAsync(parentId);
+            if (parent is null || parent.OwnerId != ownerId || parent.IsDeleted || parent.Type != TypeOfItem.Folder)
+                return Result.Fail(new InvalidParentError("Invalid parent id"));
+        }
+
         var folder = Item.CreateFolder(ownerId, itemCreate.Name, itemCreate.ParentId);
         try
         {

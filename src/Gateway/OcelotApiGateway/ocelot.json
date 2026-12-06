@@ -1,5 +1,77 @@
 {
   "Routes": [
+    {
+      "DownstreamPathTemplate": "/api/files/multipart",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "fileapiservice",
+          "Port": 8082
+        }
+      ],
+      "UpstreamPathTemplate": "/api/files/multipart",
+      "UpstreamHttpMethod": [
+        "POST"
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer",
+        "AllowedScopes": []
+      }
+    },
+    {
+      "DownstreamPathTemplate": "/api/storage/uploads/{uploadId}/parts/{partNumber}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "filestorageservice",
+          "Port": 8083
+        }
+      ],
+      "UpstreamPathTemplate": "/api/storage/uploads/{uploadId}/parts/{partNumber}",
+      "UpstreamHttpMethod": [
+        "PUT"
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer",
+        "AllowedScopes": []
+      }
+    },
+    {
+      "DownstreamPathTemplate": "/api/storage/uploads/{uploadId}/complete",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "filestorageservice",
+          "Port": 8083
+        }
+      ],
+      "UpstreamPathTemplate": "/api/storage/uploads/{uploadId}/complete",
+      "UpstreamHttpMethod": [
+        "POST"
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer",
+        "AllowedScopes": []
+      }
+    },
+    {
+      "DownstreamPathTemplate": "/api/storage/uploads/{uploadId}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "filestorageservice",
+          "Port": 8083
+        }
+      ],
+      "UpstreamPathTemplate": "/api/storage/uploads/{uploadId}",
+      "UpstreamHttpMethod": [
+        "DELETE"
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer",
+        "AllowedScopes": []
+      }
+    },
     //Identity Service 
 
     // Login

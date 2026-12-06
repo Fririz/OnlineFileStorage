@@ -10,9 +10,11 @@ namespace FileApiService.API.Controllers;
 public class ItemsController : BaseApiController
 {
     private readonly IItemService _itemService;
-    public ItemsController(IItemService itemService)
+    private readonly IItemRepository _items;
+    public ItemsController(IItemService itemService, IItemRepository items)
     {
         _itemService = itemService;
+        _items = items;
         
     }
     
@@ -40,6 +42,10 @@ public class ItemsController : BaseApiController
     [HttpGet("{itemId:guid}/parent")]
     public async Task<ActionResult<Item>> GetParent(Guid itemId)
     {
+        var item = await _items.GetByIdAsync(itemId);
+        if (item is null || item.OwnerId != CurrentUserId || item.IsDeleted)
+            return NotFound();
+
         var parent = await _itemService.GetParent(itemId);
         
         if (parent is null)

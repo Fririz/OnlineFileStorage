@@ -2,6 +2,6 @@ namespace FileStorageService.Application.Contracts;
 
 public interface ILinkGenerator
 {
-    public string GenerateDownloadLink(Guid fileId, string filename);
-    public string GenerateUploadLink(Guid fileId);
+    string GenerateDownloadLink(Guid fileId, string filename, Guid ownerId);
+    string GenerateUploadLink(Guid fileId, Guid ownerId);
 }

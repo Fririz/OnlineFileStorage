@@ -46,12 +46,13 @@ public class FileServiceTests
     {
         var userId = Guid.NewGuid();
         Item file = Item.CreateFile(userId, "test.txt", null);
+        file.CompleteUpload(1, "text/plain");
         var fileId = file.Id;
         string expectedLink = "https://test/myfile";
 
         _itemRepositoryMock.Setup(repo => repo.GetByIdAsync(fileId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(file);
-        _linkProviderMock.Setup(lp => lp.GetDownloadLinkAsync(fileId, file.Name, It.IsAny<CancellationToken>()))
+        _linkProviderMock.Setup(lp => lp.GetDownloadLinkAsync(fileId, file.Name, userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedLink);
 
         var result = await _fileService.DownloadFile(fileId, userId);
@@ -100,7 +101,7 @@ public class FileServiceTests
         var dto = new ItemCreateDto { Name = "vacation.png", Type = TypeOfItem.File };
         string expectedLink = "https://s3.bucket/upload-url";
 
-        _linkProviderMock.Setup(lp => lp.GetUploadLinkAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        _linkProviderMock.Setup(lp => lp.GetUploadLinkAsync(It.IsAny<Guid>(), userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedLink);
 
         var result = await _fileService.CreateFile(dto, userId);
@@ -135,7 +136,7 @@ public class FileServiceTests
         var userId = Guid.NewGuid();
         var dto = new ItemCreateDto { Name = "test.jpg", Type = TypeOfItem.File };
 
-        _linkProviderMock.Setup(lp => lp.GetUploadLinkAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        _linkProviderMock.Setup(lp => lp.GetUploadLinkAsync(It.IsAny<Guid>(), userId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("S3 Service Unavailable"));
 
         await Assert.ThrowsAsync<Exception>(() => _fileService.CreateFile(dto, userId));

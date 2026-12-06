@@ -1,28 +1,18 @@
 using FileStorageService.Application.Contracts;
-using Microsoft.Extensions.Logging;
 
 namespace FileStorageService.Application;
 
-public class LinkGenerator : ILinkGenerator
+public sealed class LinkGenerator(ITokenManager tokens) : ILinkGenerator
 {
-    private readonly ILogger<LinkGenerator> _logger;
-    private readonly ITokenManager _tokenManager;
-    public LinkGenerator(ILogger<LinkGenerator> logger,
-        ITokenManager tokenManager)
+    public string GenerateDownloadLink(Guid fileId, string filename, Guid ownerId)
     {
-        _tokenManager = tokenManager;
-        _logger = logger;
+        var token = tokens.GetToken(fileId, ownerId, "download");
+        return $"/api/storage/files/{fileId}/{Uri.EscapeDataString(filename)}/{token}";
     }
-    
-    public string GenerateDownloadLink(Guid fileId, string filename)
+
+    public string GenerateUploadLink(Guid fileId, Guid ownerId)
     {
-        var token = _tokenManager.GetToken();
-        var downloadLink = $"http://localhost:6002/api/storage/files/{fileId}/{filename}/{token}";
-        return downloadLink;
-    }
-    public string GenerateUploadLink(Guid fileId)
-    {
-        var uploadLink = $"http://localhost:6002/api/storage/files/{fileId}";
-        return uploadLink;
+        var token = tokens.GetToken(fileId, ownerId, "upload");
+        return $"/api/storage/files/{fileId}?token={token}";
     }
 }

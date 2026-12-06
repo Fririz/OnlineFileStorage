@@ -46,7 +46,11 @@ public class FileService : IFileService
         {
             return Result.Fail(new UnauthorizedAccessError("You are not allowed to download this file"));
         }
-        var link = await _linkProvider.GetDownloadLinkAsync(item.Id, item.Name, cancellationToken);
+        if (item.IsDeleted || item.Type != TypeOfItem.File || item.Status != UploadStatus.Ready)
+        {
+            return Result.Fail(new FileNotFoundError("File is not ready"));
+        }
+        var link = await _linkProvider.GetDownloadLinkAsync(item.Id, item.Name, ownerId, cancellationToken);
         return Result.Ok(link);
     }
     
@@ -59,9 +63,9 @@ public class FileService : IFileService
         if (itemCreate.ParentId != null)// if not from root
         {
             var parent = await _itemRepository.GetByIdAsync((Guid)itemCreate.ParentId, cancellationToken);
-            if (parent == null)
+            if (parent == null || parent.OwnerId != userId || parent.Type != TypeOfItem.Folder || parent.IsDeleted)
                 return Result.Fail(new InvalidParentError("Invalid parent id"));
-        }//TODO add unit test
+        }
         
         
         var file = Item.CreateFile(userId, itemCreate.Name, itemCreate.ParentId);
@@ -83,9 +87,8 @@ public class FileService : IFileService
         {
             _logger.LogInformation($"Created file {file.Id}");
             
-            var link = await _linkProvider.GetUploadLinkAsync(file.Id, cancellationToken);
+            var link = await _linkProvider.GetUploadLinkAsync(file.Id, userId, cancellationToken);
             
-            _logger.LogInformation($"Link for uploading = {link}");
             return Result.Ok(link);
         }
         catch

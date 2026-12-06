@@ -48,10 +48,10 @@ public static class InfrastructureServiceRegistration
                 o.UseBusOutbox(); 
                 o.LockStatementProvider = new PostgresLockStatementProvider(false);
             });
-            x.AddConsumer<Consumers.FileUploadCompletedConsumer>();
-            x.AddConsumer<Consumers.FileUploadFailedConsumer>();
-            x.AddConsumer<Consumers.FileDeletionCompleteConsumer>();
-            x.AddConsumer <Consumers.FilesDeletionCompleteConsumer>();
+            x.AddConsumer<Consumers.FileUploadCompletedConsumer>().ExcludeFromConfigureEndpoints();
+            x.AddConsumer<Consumers.FileUploadFailedConsumer>().ExcludeFromConfigureEndpoints();
+            x.AddConsumer<Consumers.FileDeletionCompleteConsumer>().ExcludeFromConfigureEndpoints();
+            x.AddConsumer<Consumers.FilesDeletionCompleteConsumer>().ExcludeFromConfigureEndpoints();
             
             x.UsingRabbitMq((context, cfg) =>
             {
@@ -61,6 +61,8 @@ public static class InfrastructureServiceRegistration
                     h.Password(rabbitMqPass);
                 });
                 
+                cfg.UseMessageRetry(retry => retry.Intervals(1000, 3000, 10000));
+
                 cfg.ReceiveEndpoint("notifications-file-uploaded", e =>
                 {
                     e.ConfigureConsumer<Consumers.FileUploadCompletedConsumer>(context);

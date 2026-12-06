@@ -5,18 +5,29 @@ package storage;
 
 service StorageService {
   rpc GetDownloadLink (DownloadLinkRequest) returns (LinkResponse);
+  rpc OpenMultipart (OpenMultipartRequest) returns (OpenMultipartResponse);
   rpc GetUploadLink (UploadLinkRequest) returns (LinkResponse);
 }
 
 message DownloadLinkRequest {
   string file_id = 1; 
   string file_name = 2;
+  string owner_id = 3;
 }
 
 message UploadLinkRequest {
   string file_id = 1;
+  string owner_id = 2;
 }
 
 message LinkResponse {
   string url = 1;
+}
+message OpenMultipartRequest {
+  string upload_id = 1;
+  string owner_id = 2;
+}
+
+message OpenMultipartResponse {
+  int32 part_size = 1;
 }

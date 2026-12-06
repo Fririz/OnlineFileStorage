@@ -1,14 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, firstValueFrom } from 'rxjs'; 
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { BehaviorSubject, Observable, firstValueFrom, fromEvent, of, retry, takeUntil, throwError, timer } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { Item } from '../../models/Item.model';
 import { ItemCreateRequest } from '../../models/item-create-request';
-import { BehaviorSubject } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { TypeOfItem } from '../../models/enums/TypeOfItem.enum';
-import { HttpHeaders } from '@angular/common/http';
-import { of } from 'rxjs';
 @Injectable({
   providedIn: 'root',
 })
@@ -51,36 +48,73 @@ export class ItemService {
     this.refresh();
   }
 
-async uploadFileFlow(file: File): Promise<void> {
-    const parentId = this.currentFolderId$.value || null;
-    const request: ItemCreateRequest = {
-      Name: file.name,
-      Type: TypeOfItem.File,
-      ParentId: parentId
-    };
-    const uploadLink = await this.uploadFileGetLink(request);
+  async uploadFileFlow(
+    file: File,
+    signal: AbortSignal,
+    onProgress: (percent: number) => void,
+    onCompleteStarted: () => void,
+  ): Promise<boolean> {
+    const contentType = file.type || 'application/octet-stream';
+    const start = await firstValueFrom(this.http.post<{
+      fileId: string; uploadId: string; partSize: number;
+    }>(`${this.apiUrl}/files/multipart`, {
+      name: file.name,
+      parentId: this.currentFolderId$.value,
+      totalSize: file.size,
+      contentType,
+    }));
 
+    const sessionUrl = `${this.apiUrl}/storage/uploads/${start.uploadId}`;
+    const parts: { partNumber: number; etag: string }[] = [];
+    const cancelled = fromEvent(signal, 'abort');
+    let completing = false;
 
-    await this.uploadFileToCloud(uploadLink, file);
+    try {
+      signal.throwIfAborted();
+      const partCount = Math.max(1, Math.ceil(file.size / start.partSize));
+      for (let partNumber = 1; partNumber <= partCount; partNumber++) {
+        signal.throwIfAborted();
+        const offset = (partNumber - 1) * start.partSize;
+        const end = Math.min(offset + start.partSize, file.size);
+        const response = await firstValueFrom(this.http.put<{ etag: string }>(
+          `${sessionUrl}/parts/${partNumber}`,
+          file.slice(offset, end),
+          { headers: new HttpHeaders({ 'Content-Type': 'application/octet-stream' }) },
+        ).pipe(retry({ count: 2, delay: this.retryUpload }), takeUntil(cancelled)));
 
+        parts.push({ partNumber, etag: response.etag });
+        onProgress(Math.min(99, Math.floor((end / (file.size || 1)) * 100)));
+      }
+
+      signal.throwIfAborted();
+      completing = true;
+      onCompleteStarted();
+      await firstValueFrom(this.http.post(`${sessionUrl}/complete`, {
+        parts, totalSize: file.size, contentType,
+      }).pipe(retry({ count: 2, delay: this.retryUpload })));
+    } catch (error) {
+      const rejected = error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
+      if (!completing || rejected) {
+        await firstValueFrom(this.http.delete(sessionUrl).pipe(retry({ count: 2, delay: this.retryUpload })));
+      }
+      if (!signal.aborted) throw error;
+      this.refresh();
+      return false;
+    }
+
+    onProgress(100);
+    await firstValueFrom(this.http.get(`${this.apiUrl}/files/${start.fileId}`).pipe(
+      retry({
+        count: 20,
+        delay: (error: HttpErrorResponse) => error.status === 404 ? timer(1000) : throwError(() => error),
+      }),
+    ));
     this.refresh();
+    return true;
   }
 
-  private async uploadFileGetLink(request: ItemCreateRequest): Promise<string> {
-const response = await firstValueFrom(
-      this.http.post<{ uploadUrl: string }>(`${this.apiUrl}/files`, request)
-    );
-    return response.uploadUrl;
-  }
-  private async uploadFileToCloud(url: string, file: File): Promise<void> {
-    
-    await firstValueFrom(
-      this.http.put(url, file, {
-        headers: new HttpHeaders({
-          'Content-Type': file.type || 'application/octet-stream' 
-        })
-      })
-    );
+  private retryUpload(error: HttpErrorResponse, attempt: number) {
+    return error.status === 0 || error.status >= 500 ? timer(attempt * 500) : throwError(() => error);
   }
 
   getItemFromRoot(): Observable<Item[]> {
@@ -114,9 +148,6 @@ searchItems(query: string): Observable<Item[]> {
     const response = await firstValueFrom(
       this.http.get<{ downloadUrl: string }>(`${this.apiUrl}/files/${fileId}`)
     );
-    console.log('Download URL:', response.downloadUrl);
-    this.refresh();
-    
     return response.downloadUrl;
   }
 

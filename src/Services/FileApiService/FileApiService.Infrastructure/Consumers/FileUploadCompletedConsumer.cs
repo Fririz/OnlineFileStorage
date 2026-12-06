@@ -1,4 +1,5 @@
 using Contracts.Shared;
+using FileApiService.Domain.Enums;
 using FileApiService.Application.Contracts;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,7 @@ public class FileUploadCompletedConsumer : IConsumer<FileUploadComplete>
     {
         var message = context.Message;
         var item = await _itemRepository.GetByIdAsync(message.FileId);
-        if (item == null)
+        if (item == null || item.IsDeleted || item.Status != UploadStatus.Pending)
             return;
         item.CompleteUpload(message.FileSize, message.MimeType ?? "application/octet-stream");
         await _itemRepository.UpdateAsync(item);

@@ -49,7 +49,7 @@ public class ItemRepository : RepositoryBase<Item>, IItemRepository
         var oneHourAgo = DateTime.UtcNow.AddHours(-1);
         
         var rowsAffected = await _context.Items
-            .Where(f => f.Type == TypeOfItem.File && f.Status == UploadStatus.Pending && f.CreatedDate < oneHourAgo)
+            .Where(f => f.Type == TypeOfItem.File && f.Status == UploadStatus.Pending && !f.IsMultipart && f.CreatedDate < oneHourAgo)
             .ExecuteDeleteAsync();
         //business logic leak but that is how it should be
         return rowsAffected;

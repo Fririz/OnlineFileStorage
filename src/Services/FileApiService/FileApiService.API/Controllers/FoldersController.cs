@@ -9,10 +9,12 @@ namespace FileApiService.API.Controllers;
 public class FoldersController : BaseApiController
 {
     private readonly IFolderService _folderService;
+    private readonly IItemRepository _items;
 
-    public FoldersController(IFolderService folderService)
+    public FoldersController(IFolderService folderService, IItemRepository items)
     {
         _folderService = folderService;
+        _items = items;
     }
 
     [HttpPost]
@@ -26,6 +28,11 @@ public class FoldersController : BaseApiController
     [Route("{folderId}/items")]
     public async Task<ActionResult<List<ItemResponseDto>>> GetAllChildren(Guid folderId)
     {
+        var folder = await _items.GetByIdAsync(folderId);
+        if (folder is null || folder.OwnerId != CurrentUserId ||
+            folder.Type != Domain.Enums.TypeOfItem.Folder || folder.IsDeleted)
+            return NotFound();
+
         var result = await _folderService.GetChildrenAsync(folderId);
         return HandleResult(result);
     }

@@ -48,7 +48,6 @@ public class Program
 
         builder.Host.UseSerilog((context, config) =>
         {
-            config.MinimumLevel.Debug(); 
             SeriLogger.Configure(context, config);
         });
     
@@ -109,6 +108,12 @@ public class Program
         
         var app = builder.Build();
 
+        app.Use(async (context, next) =>
+        {
+            context.Request.Headers.Remove("Id");
+            context.Request.Headers.Remove("Nickname");
+            await next();
+        });
         app.UseRouting();
         
         app.UseCors("MyPolicy"); 

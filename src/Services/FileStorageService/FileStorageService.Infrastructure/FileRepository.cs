@@ -1,4 +1,6 @@
-﻿using FileStorageService.Application.Contracts;
+using Amazon.S3;
+using Amazon.S3.Model;
+using FileStorageService.Application.Contracts;
 using FileStorageService.Application.Dto;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -10,16 +12,19 @@ namespace FileStorageService.Infrastructure;
 public class FileRepository : IFileRepository
 {
     private readonly IMinioClient _minioClient;
+    private readonly IAmazonS3 _s3;
     private readonly ILogger<FileRepository> _logger;
     private readonly string _bucketName;
 
 
     public FileRepository(
         IMinioClient minioClient,
+        IAmazonS3 s3,
         IConfiguration configuration,
         ILogger<FileRepository> logger)
     {
         _minioClient = minioClient;
+        _s3 = s3;
         _logger = logger;
 
         var minioSection = configuration.GetSection("Minio");
@@ -107,33 +112,23 @@ public class FileRepository : IFileRepository
         }
     }
 
-    public async Task<Stream> DownloadFileAsync(Guid objectId, CancellationToken cancellationToken = default)
+    public async Task<Stream?> DownloadFileAsync(Guid objectId, CancellationToken cancellationToken = default)
     {
         try
         {
-            var memoryStream = new MemoryStream();
-
-            var getObjectArgs = new GetObjectArgs()
-                .WithBucket(_bucketName)
-                .WithObject(objectId.ToString("N"))
-                .WithCallbackStream(s =>
-                {
-                    s.CopyTo(memoryStream);
-                });
-
-            await _minioClient.GetObjectAsync(getObjectArgs, cancellationToken).ConfigureAwait(false);
-
-            memoryStream.Position = 0;
-            _logger.LogInformation("Downloaded object {Object} from bucket {Bucket}, size {Size} bytes.", objectId, _bucketName, memoryStream.Length);
-            return memoryStream;
+            var response = await _s3.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = _bucketName,
+                Key = objectId.ToString("N")
+            }, cancellationToken);
+            return response.ResponseStream;
         }
-        catch (Exception ex)
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            _logger.LogError(ex, "Error downloading object {Object} from bucket {Bucket}.", objectId, _bucketName);
-            throw;
+            return null;
         }
     }
-    
+
     public async Task EnsureBucketExistsAsync(CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_bucketName))

@@ -1,4 +1,8 @@
+using Amazon.Runtime;
+using Amazon.S3;
 using FileStorageService.Application.Contracts;
+using FileStorageService.Infrastructure.Multipart;
+using Npgsql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Minio;
@@ -28,6 +32,7 @@ namespace FileStorageService.Infrastructure
                         h.Username(rabbitMqUser);
                         h.Password(rabbitMqPass);
                     });
+                    cfg.UseMessageRetry(retry => retry.Intervals(1000, 3000, 10000));
                     cfg.ReceiveEndpoint("file-deletion-request", e =>
                     {
                         e.ConfigureConsumer<FileDeletionRequestConsumer>(context);
@@ -43,7 +48,7 @@ namespace FileStorageService.Infrastructure
             var endpoint  = (minioSection["Endpoint"]  ?? "minio:9000").Trim();
             var accessKey = (minioSection["AccessKey"] ?? "minio").Trim();
             var secretKey = (minioSection["SecretKey"] ?? "minio123").Trim();
-            var useSslStr = (minioSection["UseSsl"]    ?? "false").Trim();
+            var useSslStr = (minioSection["WithSSL"]    ?? "false").Trim();
 
             var useSsl = false;
             bool.TryParse(useSslStr, out useSsl);
@@ -69,6 +74,22 @@ namespace FileStorageService.Infrastructure
                 return client.Build();
             });
 
+            services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(accessKey, secretKey, new AmazonS3Config
+            {
+                ServiceURL = new Uri($"{(useSsl ? "https" : "http")}://{endpoint}").AbsoluteUri,
+                ForcePathStyle = true,
+                AuthenticationRegion = "us-east-1",
+                RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+                ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
+                MaxErrorRetry = 0
+            }));
+            services.AddSingleton(_ => NpgsqlDataSource.Create(
+                configuration.GetConnectionString("Multipart") ??
+                throw new InvalidOperationException("ConnectionStrings:Multipart is not configured.")));
+            services.AddSingleton<MultipartStore>();
+            services.AddSingleton<MultipartObjectStore>();
+            services.AddScoped<MultipartService>();
+            services.AddHostedService<MultipartMaintenance>();
             services.AddScoped<IFileRepository, FileRepository>();
             services.AddHostedService<MinioBucketInitializer>();
             return services;

@@ -74,9 +74,9 @@ public class FileManager : IFileManager
         }
     }
 
-    public async Task<Result<Stream>> DownloadFileCaseAsync(Guid objectId, string? token, CancellationToken cancellationToken = default)
+    public async Task<Result<Stream>> DownloadFileCaseAsync(Guid objectId, Guid ownerId, string? token, CancellationToken cancellationToken = default)
     {
-        if (_tokenManager.ValidateToken(token) == false)
+        if (_tokenManager.ValidateToken(objectId, ownerId, "download", token) == false)
         {
             return Result.Fail(new UnauthorizedError());
         }
