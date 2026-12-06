@@ -40,7 +40,7 @@ public abstract class BaseApiController : ControllerBase
             return Ok(result.Value);
         }
 
-        return HandleResult(result);
+        return HandleResult(result.ToResult());
     }
 
     /// <summary>

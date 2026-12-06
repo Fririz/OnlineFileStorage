@@ -20,6 +20,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="../../Services/FileApiService/FileApiService.API/FileApiService.API.csproj" />
       <ProjectReference Include="..\..\Services\FileApiService\FileApiService.Application\FileApiService.Application.csproj" />
     </ItemGroup>
 
