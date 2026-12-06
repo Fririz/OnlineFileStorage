@@ -115,7 +115,7 @@ def submit(client, url, parts, length, status=200):
 
 def download_link(client, file_id, status=200):
     result = client.call("GET", "/api/files/" + file_id, status=status)
-    return result["downloadUrl"] if result else None
+    return result["downloadUrl"] if status == 200 else None
 
 
 def verify_download(client, link, digest):
